@@ -17,6 +17,8 @@
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
+#include <errno.h>
+#include <ctype.h>
 
 /* Main function*/
 int main () {
@@ -29,48 +31,67 @@ int main () {
 
 
     // Input processing
-    int input_processed = 0;
     char* buffer = NULL;
-    char* start_ptr = buffer;
-    double val;
+    size_t buf_size = 0;
+    long val;
 
-    while (!input_processed) {
-
-        char* end_ptr = start_ptr;
-        size_t buf_size = 0;
-        size_t ret;
-        //int ret;
+    while (1) {
+        ssize_t res_len;
+        char* end_ptr;
 
         // Prompt for nominal cache size
         printf("Provide the nominal cache size (Bytes): ");
-        //ret = scanf("%d", &size_tmp);
-        ret = getline(&buffer, &buf_size, stdin);
-        //val = strtod(start_ptr, &end_ptr);
+        fflush(stdout);
 
-#ifdef DEBUG
-        printf("val contains %f\n", val);
-        printf("buffer contains %s\n", buffer);
-        printf("getline returned %ld\n", ret);
-#endif
+        res_len = getline(&buffer, &buf_size, stdin);
 
-        if (ret == 0) {
+        // Check if getline succeeded
+        if (res_len == -1) {
+            free(buffer);
+            return EXIT_FAILURE;
+        }
+
+        // Convert input string to integer
+        errno = 0;
+        val = strtol(buffer, &end_ptr, 10);
+
+        // Check whether conversion occurred
+        if (buffer == end_ptr) {
             printf("Input mismatch: try a positive integer\n");
-            fflush(stdin);
             continue;
         }
 
-        if (val < 0) {
-            printf("Size cannot be negative, try again\n");
+        // Skip trailing whitespaces
+        while (isspace((unsigned char)*end_ptr)) {
+            end_ptr++;
+        }
+
+        // Check for unconverted characters
+        if (*end_ptr != '\0') {
+            printf("Input mismatch: try a positive integer\n");
             continue;
         }
 
-        input_processed = 1;
+        // Check whether the value if positive
+        if (val <= 0) {
+            printf("Cache size must be greater than 0\n");
+            continue;
+        }
+
+        params.size_nominal = (int) val;
+        break;
     }
 
+    
+    free(buffer);
+
+
 #ifdef DEBUG
-    printf("Size processed: %f\n", val);
+    printf("Size processed: %ld\n", val);
 #endif
 
+
     return 0;
+
 
 } /* end Main */
