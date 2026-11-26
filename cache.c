@@ -19,45 +19,103 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <ctype.h>
+#include <limits.h>
 
-/* Main function*/
+
+#define BASE 10
+
+
+long input_processing (const char* prompt);
+
+
+/*****************************************************************************
+ * Main function*/
+/****************************************************************************/
 int main () {
 
     struct {
-        int size_nominal;   // nominal size in bytes
+        long size_nominal;   // nominal size in bytes
         int words_pb;       // # words per block
         char policy[2];
     } params;
 
+    //------------------------------------------------------------------------
 
-    // Input processing
+    // Input processing variables
+    const char* prompt1 = "Provide the nominal cache size (Bytes): ";
+    const char* prompt2 = "Provide the number of words per block (1, 2, 4, 8): ";
+    long val = 0;
+
+
+    // Get the nominal cache size
+    val = input_processing(prompt1);
+    params.size_nominal = val;
+
+
+    // Get the num. of words per block
+    while(1) {
+        val = input_processing(prompt2);
+        if (val == 1 || val == 2 || val == 4 || val == 8) {
+            break;
+        } else {
+            printf("%ld words per block not allowed\n", val);
+        }
+    }
+
+    params.words_pb = (int) val;
+
+    //------------------------------------------------------------------------
+
+
+#ifdef DEBUG
+    printf("Size processed: %ld\n", params.size_nominal);
+    printf("Num. words per block processed: %d\n", params.words_pb);
+#endif
+
+
+    return 0;
+
+
+} /* end Main */
+
+
+/*****************************************************************************
+ * Input processing 
+ ****************************************************************************/
+long input_processing (const char* prompt) {
     char* buffer = NULL;
+    char* end_ptr;
     size_t buf_size = 0;
+    ssize_t res_len;
     long val;
 
+
     while (1) {
-        ssize_t res_len;
-        char* end_ptr;
 
-        // Prompt for nominal cache size
-        printf("Provide the nominal cache size (Bytes): ");
+        printf("%s", prompt);
         fflush(stdout);
-
         res_len = getline(&buffer, &buf_size, stdin);
 
         // Check if getline succeeded
         if (res_len == -1) {
             free(buffer);
-            return EXIT_FAILURE;
+            fprintf(stderr, "getline() failed at line #%d\n", __LINE__);
+            exit (EXIT_FAILURE);
         }
 
         // Convert input string to integer
         errno = 0;
-        val = strtol(buffer, &end_ptr, 10);
+        val = strtol(buffer, &end_ptr, BASE);
 
         // Check whether conversion occurred
         if (buffer == end_ptr) {
             printf("Input mismatch: try a positive integer\n");
+            continue;
+        }
+
+        // Check whether the value is out of range
+        if (errno == ERANGE) {
+            printf("Value is out of range (max: %ld)\n", LONG_MAX);
             continue;
         }
 
@@ -74,24 +132,14 @@ int main () {
 
         // Check whether the value if positive
         if (val <= 0) {
-            printf("Cache size must be greater than 0\n");
+            printf("Value must be greater than 0\n");
             continue;
         }
 
-        params.size_nominal = (int) val;
         break;
     }
 
-    
+
     free(buffer);
-
-
-#ifdef DEBUG
-    printf("Size processed: %ld\n", val);
-#endif
-
-
-    return 0;
-
-
-} /* end Main */
+    return val;
+}
