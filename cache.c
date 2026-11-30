@@ -143,3 +143,22 @@ long input_processing (const char* prompt) {
     free(buffer);
     return val;
 }
+
+
+/*
+    places a word address in the cache, noting if it's a hit or a miss
+    returns 0 if placing was successful
+    
+*/
+int placeWord(){
+    return 0;
+}
+
+
+/*
+    creates the structure for the cache
+    returns 0 if creation was successful
+*/
+int makeCache(){
+    return 0;
+}
