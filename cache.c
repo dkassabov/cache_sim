@@ -116,14 +116,14 @@ int main (int argc, char* argv[]) {
     theCache->num_bits_index = (int) log2(theCache->num_blocks);
 
     // calculates bits for the offset
-    theCache->num_bits_offset = (int) log2(8 * theCache->words_pb);
+    theCache->num_bits_offset = (int) log2(4 * theCache->words_pb);
     
     // calculates bits for the tag
     theCache->num_bits_tag = 32 - (theCache->num_bits_index + theCache->num_bits_offset);
 
     // calculates the real size of the cache
-    theCache->real_size = theCache->size_nominal + theCache->num_blocks * 
-        ((1 + theCache->num_bits_tag) / 8);
+    theCache->real_size = theCache->size_nominal + (theCache->num_blocks * 
+        (1 + theCache->num_bits_tag)) / 8;
 
 // STEP 2; OUTPUTTING CACHE
     if(val == 2){
