@@ -47,6 +47,7 @@ typedef struct {
 /****************************************************************************/
 int main (int argc, char* argv[]) {
 
+// STEP 1: INITIALIZATION
     // Input processing variables
     const char* prompt1 = "Provide the nominal cache size (Bytes): ";
     const char* prompt2 = "Provide the number of words per block (1, 2, 4, 8): ";
@@ -99,15 +100,15 @@ int main (int argc, char* argv[]) {
                 printf("Number of blocks per set cannot exceed number of blocks");
             }
         }
-        
+
         theCache->blocks_per_set = val;
     }    
 
     // calculate number of blocks
-    theCache->num_blocks = (int) (theCache->size_nominal / theCache->words_pb);
+    theCache->num_blocks = (int) (theCache->size_nominal / (4 * theCache->words_pb));
     
     // chceks if number of sets needs to be determined
-    if(val == 1){
+    if(val == 2){
         theCache->num_sets = (int) (theCache->num_blocks / theCache->blocks_per_set);
     }
 
@@ -120,20 +121,20 @@ int main (int argc, char* argv[]) {
     // calculates bits for the tag
     theCache->num_bits_tag = 32 - (theCache->num_bits_index + theCache->num_bits_offset);
 
-
     // calculates the real size of the cache
     theCache->real_size = theCache->size_nominal + theCache->num_blocks * 
         ((1 + theCache->num_bits_tag) / 8);
 
-
+// STEP 2; OUTPUTTING CACHE
     if(val == 2){
-        printf("Cache Status:\n"
+        printf("\n--------------------------------------------------------"
+                    "Cache Status:\n"
                     "Number of blocks in cache: %d\n"
                     "Number of sets: %d\n"
                     "Addressing partitions:\n"
-                        "Number of bits for index: %d\n"
-                        "Number of bits for offset: %d\n"
-                        "Number of bits for tag: %d\n"
+                    "\tNumber of bits for index: %d\n"
+                    "\tNumber of bits for offset: %d\n"
+                    "\tNumber of bits for tag: %d\n"
                     "Real size:%d\n", 
                     theCache->num_blocks,
                     theCache->num_sets,
@@ -143,12 +144,13 @@ int main (int argc, char* argv[]) {
                     theCache->real_size
                 );
     } else {
-        printf("Cache Status:\n"
+        printf("-------------------------------------------------------\n"
+                    "Cache Status:\n"
                     "Number of blocks in cache: %d\n"
                     "Addressing partitions:\n"
-                        "Number of bits for index: %d\n"
-                        "Number of bits for offset: %d\n"
-                        "Number of bits for tag: %d\n"
+                    "\tNumber of bits for index: %d\n"
+                    "\tNumber of bits for offset: %d\n"
+                    "\tNumber of bits for tag: %d\n"
                     "Real size:%d\n", 
                     theCache->num_blocks,
                     theCache->num_bits_index,
@@ -164,7 +166,6 @@ int main (int argc, char* argv[]) {
     printf("Size processed: %ld\n", params.size_nominal);
     printf("Num. words per block processed: %d\n", params.words_pb);
 #endif
-
 
     return 0;
 
