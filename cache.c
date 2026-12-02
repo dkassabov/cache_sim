@@ -31,7 +31,7 @@ long input_processing (const char* prompt);
 typedef struct {
     long size_nominal;   // nominal size in bytes
     int words_pb;       // # words per block
-    char policy[2];
+    int policy;
     
 } cache;
 
@@ -71,16 +71,16 @@ int main () {
     }
     theCache->words_pb = (int) val;
 
-
+    // gets the policy
     while(1){
         val = input_processing(prompt3);
         if (val > 0 || val <= 1 ){
             break;
         } else {
-            printf("%d is an invalid \n", val);
+            printf("%d is an invalid \n", (int) val);
         }
     }
-    theCache->policy = val;
+    theCache->policy = (int)val;
 
     if(val == 1){
         while(1){
