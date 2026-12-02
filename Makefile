@@ -1,4 +1,4 @@
-GCC 	= gcc
+CC 		= gcc
 C_FLAGS = -g -Wall -pedantic -std=c99
 SRC 	= cache.c
 BIN		= cache 
@@ -8,4 +8,4 @@ BIN		= cache
 .PHONY: all
 
 all:
-$(GCC) $(C_FLAGS) $(SRC) -o $(BIN)
+	$(CC) $(C_FLAGS) $(SRC) -o $(BIN)

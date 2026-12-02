@@ -28,28 +28,33 @@
 long input_processing (const char* prompt);
 
 
+typedef struct {
+    long size_nominal;   // nominal size in bytes
+    int words_pb;       // # words per block
+    char policy[2];
+} cache;
+
 /*****************************************************************************
  * Main function*/
 /****************************************************************************/
 int main () {
 
-    struct {
-        long size_nominal;   // nominal size in bytes
-        int words_pb;       // # words per block
-        char policy[2];
-    } params;
-
-    //------------------------------------------------------------------------
-
     // Input processing variables
+
     const char* prompt1 = "Provide the nominal cache size (Bytes): ";
     const char* prompt2 = "Provide the number of words per block (1, 2, 4, 8): ";
     long val = 0;
 
+    // allocate space for the cache structure
+    cache *theCache = (cache *) malloc(sizeof(cache));
+    if(theCache == NULL){
+        fprintf(stderr, "malloc error when allocating space for theCache");
+        exit(99);
+    }
 
     // Get the nominal cache size
     val = input_processing(prompt1);
-    params.size_nominal = val;
+    theCache->size_nominal = val;
 
 
     // Get the num. of words per block
@@ -62,7 +67,7 @@ int main () {
         }
     }
 
-    params.words_pb = (int) val;
+    theCache->words_pb = (int) val;
 
     //------------------------------------------------------------------------
 
