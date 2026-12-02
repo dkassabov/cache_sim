@@ -32,6 +32,7 @@ typedef struct {
     long size_nominal;   // nominal size in bytes
     int words_pb;       // # words per block
     char policy[2];
+    
 } cache;
 
 /*****************************************************************************
@@ -43,6 +44,8 @@ int main () {
 
     const char* prompt1 = "Provide the nominal cache size (Bytes): ";
     const char* prompt2 = "Provide the number of words per block (1, 2, 4, 8): ";
+    const char* prompt3 = "Provide direct mapped(0) or set associative(1): ";
+    const char* prompt4 = "Provide number of blocks per set: ";
     long val = 0;
 
     // allocate space for the cache structure
@@ -66,9 +69,30 @@ int main () {
             printf("%ld words per block not allowed\n", val);
         }
     }
-
     theCache->words_pb = (int) val;
 
+
+    while(1){
+        val = input_processing(prompt3);
+        if (val > 0 || val <= 1 ){
+            break;
+        } else {
+            printf("%d is an invalid \n", val);
+        }
+    }
+    theCache->policy = val;
+
+    if(val == 1){
+        while(1){
+            val = input_processing(prompt4);
+            
+            if(val < theCache->size_nominal / (8 * theCache->words_pb)) {
+                break;
+            } else {
+                printf("Number of blocks per set cannot exceed number of blocks");
+            }
+        }
+    }
     //------------------------------------------------------------------------
 
 
