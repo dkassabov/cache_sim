@@ -173,6 +173,9 @@ int main (int argc, char* argv[]) {
     printf("Num. words per block processed: %d\n", params.words_pb);
 #endif
 
+
+    free(theCache);
+
     return 0;
 
 
