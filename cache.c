@@ -24,10 +24,12 @@
 
 
 #define BASE 10
+#define BYTE_LEN 8
+#define WORD_LEN 32         // word address length in bits
 
 // Cache policies defines for comfort
-#define DM 1    // direct-mapped
-#define SA 2    // set-associative
+#define DM 1                // direct-mapped
+#define SA 2                // set-associative
 
 
 long input_processing (const char* prompt);
@@ -123,11 +125,11 @@ int main (int argc, char* argv[]) {
     theCache->num_bits_offset = (int) log2(4 * theCache->words_pb);
     
     // calculates bits for the tag
-    theCache->num_bits_tag = 32 - (theCache->num_bits_index + theCache->num_bits_offset);
+    theCache->num_bits_tag = WORD_LEN - (theCache->num_bits_index + theCache->num_bits_offset);
 
     // calculates the real size of the cache
     theCache->real_size = theCache->size_nominal + (theCache->num_blocks * 
-        (1 + theCache->num_bits_tag)) / 8;
+        (1 + theCache->num_bits_tag)) / BYTE_LEN;
 
 // STEP 2; OUTPUTTING CACHE
     if(theCache->policy == SA){
