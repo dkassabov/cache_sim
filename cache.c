@@ -130,8 +130,8 @@ int main (int argc, char* argv[]) {
         (1 + theCache->num_bits_tag)) / 8;
 
 // STEP 2; OUTPUTTING CACHE
-    if(val == 2){
-        printf("\n--------------------------------------------------------"
+    if(theCache->policy == SA){
+        printf("\n--------------------------------------------------------\n"
                     "Cache Status:\n"
                     "Number of blocks in cache: %d\n"
                     "Number of sets: %d\n"
