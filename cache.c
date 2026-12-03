@@ -20,29 +20,49 @@
 #include <errno.h>
 #include <ctype.h>
 #include <limits.h>
+#include <math.h>
 
 
 #define BASE 10
+#define BYTE_LEN 8
+#define WORD_LEN 32         // word address length in bits
+
+
+#define SIZE_MIN 4          // minimum cache size in bytes
+
+
+// Cache policies defines for comfort
+#define DM 1                // direct-mapped
+#define SA 2                // set-associative
 
 
 long input_processing (const char* prompt);
 
 
 typedef struct {
-    long size_nominal;   // nominal size in bytes
-    int words_pb;       // # words per block
-    char policy[2];
+    long size_nominal;      // nominal size in bytes
+    int words_pb;           // # words per block
+    int policy;             // 1 for direct-mapped, 2 for set-associative
+    int num_blocks;         // # of blocks
+    int num_sets;           // # of sets
+    int blocks_per_set;     // # blocks per set
+    int num_bits_index;     // # of bits for the index
+    int num_bits_offset;    // # of bits for the offset
+    int num_bits_tag;       // # of bits for the tag
+    int real_size;          // real size the cache will take up
 } cache;
 
 /*****************************************************************************
  * Main function*/
 /****************************************************************************/
-int main () {
+int main (int argc, char* argv[]) {
 
+// STEP 1: INITIALIZATION
     // Input processing variables
-
     const char* prompt1 = "Provide the nominal cache size (Bytes): ";
     const char* prompt2 = "Provide the number of words per block (1, 2, 4, 8): ";
+    const char* prompt3 = "Provide direct mapped(1) or set associative(2): ";
+    const char* prompt4 = "Provide number of blocks per set: ";
     long val = 0;
 
     // allocate space for the cache structure
@@ -52,8 +72,20 @@ int main () {
         exit(99);
     }
 
+
     // Get the nominal cache size
-    val = input_processing(prompt1);
+    while (1) {
+        val = input_processing(prompt1);
+        if (val < SIZE_MIN) {
+            printf("Invalid size - need at least %d bytes\n", SIZE_MIN);
+        } else if (val % SIZE_MIN != 0) {
+            printf("Cache size must be a multiple of %d\n", SIZE_MIN);
+        } else {
+            break;
+        }
+    }
+
+
     theCache->size_nominal = val;
 
 
@@ -61,14 +93,106 @@ int main () {
     while(1) {
         val = input_processing(prompt2);
         if (val == 1 || val == 2 || val == 4 || val == 8) {
+            if (val > theCache->size_nominal/SIZE_MIN) {
+                printf("Number of blocks cannot exceed max. words "
+                       "%ld-byte cache can hold\n",
+                       theCache->size_nominal);
+                continue;
+            }
             break;
         } else {
             printf("%ld words per block not allowed\n", val);
         }
     }
 
+
     theCache->words_pb = (int) val;
 
+
+    // calculate number of blocks
+    theCache->num_blocks = (int) (theCache->size_nominal /
+        (4 * theCache->words_pb));
+    
+
+    // gets the policy
+    while(1){
+        val = input_processing(prompt3);
+        if (val == DM || val == SA){
+            break;
+        } else {
+            printf("%d is an invalid \n", (int) val);
+        }
+    }
+    theCache->policy = (int)val;
+
+
+    // gets number of blocks per set
+    if (theCache->policy == SA){
+        while(1){
+            val = input_processing(prompt4);
+            
+            if(val <= theCache->num_blocks) {
+                break;
+            } else {
+                printf("Number of blocks per set cannot exceed number of blocks\n");
+            }
+        }
+
+        theCache->blocks_per_set = val;
+    }    
+
+    // check if number of sets needs to be determined
+    if(theCache->policy == SA){
+        theCache->num_sets = (int) (theCache->num_blocks / theCache->blocks_per_set);
+    }
+
+    // calculates bits for the index
+    theCache->num_bits_index = (int) log2(theCache->num_blocks);
+
+    // calculates bits for the offset
+    theCache->num_bits_offset = (int) log2(4 * theCache->words_pb);
+    
+    // calculates bits for the tag
+    theCache->num_bits_tag = WORD_LEN - (theCache->num_bits_index + theCache->num_bits_offset);
+
+    // calculates the real size of the cache
+    theCache->real_size = theCache->size_nominal + (theCache->num_blocks * 
+        (1 + theCache->num_bits_tag)) / BYTE_LEN;
+
+// STEP 2; OUTPUTTING CACHE
+    if(theCache->policy == SA){
+        printf("\n--------------------------------------------------------\n"
+                    "Cache Status:\n"
+                    "Number of blocks in cache: %d\n"
+                    "Number of sets: %d\n"
+                    "Addressing partitions:\n"
+                    "\tNumber of bits for index: %d\n"
+                    "\tNumber of bits for offset: %d\n"
+                    "\tNumber of bits for tag: %d\n"
+                    "Real size:%d\n", 
+                    theCache->num_blocks,
+                    theCache->num_sets,
+                    theCache->num_bits_index,
+                    theCache->num_bits_offset,
+                    theCache->num_bits_tag,
+                    theCache->real_size
+                );
+    } else {
+        printf("-------------------------------------------------------\n"
+                    "Cache Status:\n"
+                    "Number of blocks in cache: %d\n"
+                    "Addressing partitions:\n"
+                    "\tNumber of bits for index: %d\n"
+                    "\tNumber of bits for offset: %d\n"
+                    "\tNumber of bits for tag: %d\n"
+                    "Real size:%d\n", 
+                    theCache->num_blocks,
+                    theCache->num_bits_index,
+                    theCache->num_bits_offset,
+                    theCache->num_bits_tag,
+                    theCache->real_size
+                );
+    }
     //------------------------------------------------------------------------
 
 
@@ -77,6 +201,8 @@ int main () {
     printf("Num. words per block processed: %d\n", params.words_pb);
 #endif
 
+
+    free(theCache);
 
     return 0;
 
@@ -93,7 +219,6 @@ long input_processing (const char* prompt) {
     size_t buf_size = 0;
     ssize_t res_len;
     long val;
-
 
     while (1) {
 
