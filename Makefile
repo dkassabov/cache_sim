@@ -11,3 +11,6 @@ BUILD_DIR	= ./build/
 
 all:
 	$(CC) $(C_FLAGS) $(SRC) -o $(BUILD_DIR)$(BIN) $(MATH)
+
+clean:
+	rm -f build/*
