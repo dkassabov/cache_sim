@@ -32,7 +32,7 @@ long input_processing (const char* prompt);
 typedef struct {
     long size_nominal;      // nominal size in bytes
     int words_pb;           // # words per block
-    int policy;             // 0 for direct-mapped, 1 for set-associative
+    int policy;             // 1 for direct-mapped, 2 for set-associative
     int num_blocks;         // # of blocks
     int num_sets;           // # of sets
     int blocks_per_set;     // # blocks per set
