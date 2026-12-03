@@ -27,6 +27,10 @@
 #define BYTE_LEN 8
 #define WORD_LEN 32         // word address length in bits
 
+
+#define SIZE_MIN 4          // minimum cache size in bytes
+
+
 // Cache policies defines for comfort
 #define DM 1                // direct-mapped
 #define SA 2                // set-associative
@@ -68,8 +72,20 @@ int main (int argc, char* argv[]) {
         exit(99);
     }
 
+
     // Get the nominal cache size
-    val = input_processing(prompt1);
+    while (1) {
+        val = input_processing(prompt1);
+        if (val < SIZE_MIN) {
+            printf("Invalid size - need at least %d bytes\n", SIZE_MIN);
+        } else if (val % SIZE_MIN != 0) {
+            printf("Cache size must be a multiple of %d\n", SIZE_MIN);
+        } else {
+            break;
+        }
+    }
+
+
     theCache->size_nominal = val;
 
 
@@ -77,11 +93,19 @@ int main (int argc, char* argv[]) {
     while(1) {
         val = input_processing(prompt2);
         if (val == 1 || val == 2 || val == 4 || val == 8) {
+            if (val > theCache->size_nominal/SIZE_MIN) {
+                printf("Number of blocks cannot exceed max. words "
+                       "%ld-byte cache can hold\n",
+                       theCache->size_nominal);
+                continue;
+            }
             break;
         } else {
             printf("%ld words per block not allowed\n", val);
         }
     }
+
+
     theCache->words_pb = (int) val;
 
     // gets the policy
