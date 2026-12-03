@@ -25,6 +25,10 @@
 
 #define BASE 10
 
+// Cache policies defines for comfort
+#define DM 1    // direct-mapped
+#define SA 2    // set-associative
+
 
 long input_processing (const char* prompt);
 
@@ -81,7 +85,7 @@ int main (int argc, char* argv[]) {
     // gets the policy
     while(1){
         val = input_processing(prompt3);
-        if (val == 2 || val == 1){
+        if (val == DM || val == SA){
             break;
         } else {
             printf("%d is an invalid \n", (int) val);
@@ -90,7 +94,7 @@ int main (int argc, char* argv[]) {
     theCache->policy = (int)val;
 
     // gets number of blocks per set
-    if(val == 2){
+    if (theCache->policy == SA){
         while(1){
             val = input_processing(prompt4);
             
@@ -108,7 +112,7 @@ int main (int argc, char* argv[]) {
     theCache->num_blocks = (int) (theCache->size_nominal / (4 * theCache->words_pb));
     
     // chceks if number of sets needs to be determined
-    if(val == 2){
+    if(theCache->policy == SA){
         theCache->num_sets = (int) (theCache->num_blocks / theCache->blocks_per_set);
     }
 
