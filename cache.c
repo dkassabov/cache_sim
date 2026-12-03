@@ -108,6 +108,12 @@ int main (int argc, char* argv[]) {
 
     theCache->words_pb = (int) val;
 
+
+    // calculate number of blocks
+    theCache->num_blocks = (int) (theCache->size_nominal /
+        (4 * theCache->words_pb));
+    
+
     // gets the policy
     while(1){
         val = input_processing(prompt3);
@@ -119,12 +125,13 @@ int main (int argc, char* argv[]) {
     }
     theCache->policy = (int)val;
 
+
     // gets number of blocks per set
     if (theCache->policy == SA){
         while(1){
             val = input_processing(prompt4);
             
-            if(val < (int) (theCache->size_nominal / (4 * theCache->words_pb))) {
+            if(val <= theCache->num_blocks) {
                 break;
             } else {
                 printf("Number of blocks per set cannot exceed number of blocks\n");
@@ -134,10 +141,7 @@ int main (int argc, char* argv[]) {
         theCache->blocks_per_set = val;
     }    
 
-    // calculate number of blocks
-    theCache->num_blocks = (int) (theCache->size_nominal / (4 * theCache->words_pb));
-    
-    // chceks if number of sets needs to be determined
+    // check if number of sets needs to be determined
     if(theCache->policy == SA){
         theCache->num_sets = (int) (theCache->num_blocks / theCache->blocks_per_set);
     }
