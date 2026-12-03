@@ -101,7 +101,7 @@ int main (int argc, char* argv[]) {
             if(val < (int) (theCache->size_nominal / (4 * theCache->words_pb))) {
                 break;
             } else {
-                printf("Number of blocks per set cannot exceed number of blocks");
+                printf("Number of blocks per set cannot exceed number of blocks\n");
             }
         }
 
