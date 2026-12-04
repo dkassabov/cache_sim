@@ -29,7 +29,7 @@
 
 
 #define SIZE_MIN 4          // minimum cache size in bytes
-
+#define STATUS_BITS 1       // # of status bits
 
 // Cache policies defines for comfort
 #define DM 1                // direct-mapped
@@ -157,7 +157,7 @@ int main (int argc, char* argv[]) {
 
     // calculates the real size of the cache
     theCache->real_size = theCache->size_nominal + (theCache->num_blocks * 
-        (1 + theCache->num_bits_tag)) / BYTE_LEN;
+        (STATUS_BITS + theCache->num_bits_tag)) / BYTE_LEN;
 
 // STEP 2; OUTPUTTING CACHE
     if(theCache->policy == SA){
