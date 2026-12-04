@@ -29,12 +29,14 @@
 
 
 #define SIZE_MIN 4          // minimum cache size in bytes
-#define STATUS_BITS 1       // # of status bits
+
 
 // Cache policies defines for comfort
 #define DM 1                // direct-mapped
 #define SA 2                // set-associative
 
+// Define the number of status bits we are using
+#define STATUS_BITS 1 
 
 long input_processing (const char* prompt);
 
@@ -52,6 +54,11 @@ typedef struct {
     int real_size;          // real size the cache will take up
 } cache;
 
+
+// Add prototypes
+// int placeWord ();
+cache* makeCache(long size_nominal, int words_pb, int policy, int num_blocks, int blocks_per_set);
+
 /*****************************************************************************
  * Main function*/
 /****************************************************************************/
@@ -63,22 +70,18 @@ int main (int argc, char* argv[]) {
     const char* prompt2 = "Provide the number of words per block (1, 2, 4, 8): ";
     const char* prompt3 = "Provide direct mapped(1) or set associative(2): ";
     const char* prompt4 = "Provide number of blocks per set: ";
-    long val = 0;
-
-    // allocate space for the cache structure
-    cache *theCache = (cache *) malloc(sizeof(cache));
-    if(theCache == NULL){
-        fprintf(stderr, "malloc error when allocating space for theCache");
-        exit(99);
-    }
-
+    long size_nominal = 0;
+    int words_pb = 0;
+    int policy = 0;
+    int num_blocks = 0;
+    int blocks_per_set = 0;
 
     // Get the nominal cache size
     while (1) {
-        val = input_processing(prompt1);
-        if (val < SIZE_MIN) {
+        size_nominal = input_processing(prompt1);
+        if (size_nominal < SIZE_MIN) {
             printf("Invalid size - need at least %d bytes\n", SIZE_MIN);
-        } else if (val % SIZE_MIN != 0) {
+        } else if (size_nominal % SIZE_MIN != 0) {
             printf("Cache size must be a multiple of %d\n", SIZE_MIN);
         } else {
             break;
@@ -86,78 +89,51 @@ int main (int argc, char* argv[]) {
     }
 
 
-    theCache->size_nominal = val;
-
-
-    // Get the num. of words per block
+    // Get the num of words per block
     while(1) {
-        val = input_processing(prompt2);
-        if (val == 1 || val == 2 || val == 4 || val == 8) {
-            if (val > theCache->size_nominal/SIZE_MIN) {
+        words_pb = input_processing(prompt2);
+        if (words_pb == 1 || words_pb == 2 || words_pb == 4 || words_pb == 8) {
+            if (words_pb > size_nominal/SIZE_MIN) {
                 printf("Number of blocks cannot exceed max. words "
                        "%ld-byte cache can hold\n",
-                       theCache->size_nominal);
+                       size_nominal);
                 continue;
             }
             break;
         } else {
-            printf("%ld words per block not allowed\n", val);
+            printf("%d words per block not allowed\n", words_pb);
         }
     }
 
-
-    theCache->words_pb = (int) val;
-
-
     // calculate number of blocks
-    theCache->num_blocks = (int) (theCache->size_nominal /
-        (4 * theCache->words_pb));
-    
+    num_blocks = (int) (size_nominal / (4 * words_pb));
+
 
     // gets the policy
     while(1){
-        val = input_processing(prompt3);
-        if (val == DM || val == SA){
+        policy = input_processing(prompt3);
+        if (policy == DM || policy == SA){
             break;
         } else {
-            printf("%d is an invalid \n", (int) val);
+            printf("%d is an invalid \n", (int) policy);
         }
     }
-    theCache->policy = (int)val;
 
 
     // gets number of blocks per set
-    if (theCache->policy == SA){
+    if (policy == SA){
         while(1){
-            val = input_processing(prompt4);
-            
-            if(val <= theCache->num_blocks) {
+            blocks_per_set = (int)input_processing(prompt4);
+            if(policy <= num_blocks) {
                 break;
             } else {
                 printf("Number of blocks per set cannot exceed number of blocks\n");
             }
         }
-
-        theCache->blocks_per_set = val;
     }    
 
-    // check if number of sets needs to be determined
-    if(theCache->policy == SA){
-        theCache->num_sets = (int) (theCache->num_blocks / theCache->blocks_per_set);
-    }
 
-    // calculates bits for the index
-    theCache->num_bits_index = (int) log2(theCache->num_blocks);
-
-    // calculates bits for the offset
-    theCache->num_bits_offset = (int) log2(4 * theCache->words_pb);
-    
-    // calculates bits for the tag
-    theCache->num_bits_tag = WORD_LEN - (theCache->num_bits_index + theCache->num_bits_offset);
-
-    // calculates the real size of the cache
-    theCache->real_size = theCache->size_nominal + (theCache->num_blocks * 
-        (STATUS_BITS + theCache->num_bits_tag)) / BYTE_LEN;
+    cache *theCache = makeCache(size_nominal, words_pb, policy, num_blocks, blocks_per_set);
 
 // STEP 2; OUTPUTTING CACHE
     if(theCache->policy == SA){
@@ -289,6 +265,41 @@ int placeWord(){
     creates the structure for the cache
     returns 0 if creation was successful
 */
-int makeCache(){
-    return 0;
+cache* makeCache(long size_nominal, int words_pb, int policy, int num_blocks, int blocks_per_set){
+
+    // allocate space for the cache
+    cache *theCache = (cache *) malloc(sizeof(cache));
+    if(theCache == NULL){
+        fprintf(stderr, "malloc error when allocating space for theCache");
+        exit(99);
+    }
+    // values gotten from the user in main
+    theCache->size_nominal = size_nominal;
+    theCache->words_pb = words_pb;
+    theCache->policy = policy;
+    theCache->num_blocks = num_blocks;
+    theCache->blocks_per_set = blocks_per_set;
+    
+    // check if number of sets needs to be determined
+    if(policy == SA){
+        theCache->num_sets = (int) (num_blocks / blocks_per_set);
+    }
+
+    // calculates bits for the index
+    theCache->num_bits_index = (int) log2(num_blocks);
+
+    // calculates bits for the offset
+    theCache->num_bits_offset = (int) log2(4 * words_pb);
+    
+    // calculates bits for the tag
+    theCache->num_bits_tag = WORD_LEN - (theCache->num_bits_index + theCache->num_bits_offset);
+
+    // calculates the real size of the cache
+    theCache->real_size = size_nominal + (num_blocks * 
+        (STATUS_BITS + theCache->num_bits_tag)) / BYTE_LEN;
+
+    return theCache;
 }
+
+       
+
