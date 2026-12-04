@@ -74,7 +74,7 @@ typedef struct {
 // Add prototypes
 // int placeWord ();
 cache* makeCache(unsigned long size_nominal, unsigned int words_pb, unsigned int policy, unsigned int num_blocks, unsigned int blocks_per_set);
-
+void print_cache(cache *theCache);
 /*****************************************************************************
  * Main function*/
 /****************************************************************************/
@@ -187,13 +187,17 @@ int main (int argc, char* argv[]) {
     }
     //------------------------------------------------------------------------
 
-
 #ifdef DEBUG
     printf("Size processed: %ld\n", params.size_nominal);
     printf("Num. words per block processed: %d\n", params.words_pb);
 #endif
 
 
+// Run the main loop for the user to choose some options
+
+
+
+    print_cache(theCache);
     free(theCache);
 
     return 0;
@@ -405,5 +409,71 @@ cache* makeCache(unsigned long size_nominal, unsigned int words_pb, unsigned int
     return theCache;
 }
        
+
+void print_cache(cache *theCache) {
+
+    printf("\n");
+    printf("============================================\n");
+    printf("                    CACHE                   \n");
+    printf("============================================\n");
+
+    if (theCache->policy == DM) {
+
+        printf("Mapping: Direct Mapped\n");
+        printf("Blocks: %d | Words per block: %d\n\n",
+               theCache->num_blocks, theCache->words_pb);
+
+        printf("%-10s %-10s %-12s\n",
+               "Block", "Valid", "Tag");
+
+        printf("--------------------------------------------\n");
+
+        for (int i = 0; i < theCache->num_blocks; i++) {
+
+            block *b = &theCache->blocks[i];
+
+            printf("%-10d %-10d ", i, b->valid);
+
+            if (b->valid) {
+                printf("0x%08X\n", b->tag);
+            } else {
+                printf("--------\n");
+            }
+        }
+    }
+
+    else if (theCache->policy == SA) {
+
+        printf("Mapping: Set Associative\n");
+        printf("Sets: %d | Ways: %d | Words per block: %d\n\n",
+               theCache->num_sets,
+               theCache->blocks_per_set,
+               theCache->words_pb);
+
+        for (int i = 0; i < theCache->num_sets; i++) {
+
+            printf("\nSET %d\n", i);
+            printf("--------------------------------------------\n");
+
+            printf("%-10s %-10s %-12s\n",
+                   "Way", "Valid", "Tag");
+
+            for (int j = 0; j < theCache->blocks_per_set; j++) {
+
+                block *b = &theCache->sets[i].blocks[j];
+
+                printf("%-10d %-10d ", j, b->valid);
+
+                if (b->valid) {
+                    printf("0x%08X\n", b->tag);
+                } else {
+                    printf("--------\n");
+                }
+            }
+        }
+    }
+
+    printf("\n============================================\n");
+}
 
 
