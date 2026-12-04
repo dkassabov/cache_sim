@@ -165,16 +165,16 @@ int main (int argc, char* argv[]) {
     int option = 0;         // option chosen by user
     int words_placed = 0;   // number of words placed in cache
     int hits = 0;           // number of hits we have had
+    int simluation_words[10] = {4, 12, 8, 9, 33, 128, 19, 8, 77, 89};
 
 // Run the main loop
-    while(option != 5){
+    while(option != 6){
         // every iteration print the menu and get an input from the user
         print_menu();  
         option = (int)input_processing("Select option: ");
         switch(option){
             // place a word given, update the number of hits and words placed
             case 1:
-                a = place_words(theCache, (unsigned int)input_processing("Word address to place in cache(int): "));
                 if(place_words(theCache, (unsigned int)input_processing("Word address to place in cache(int): "))){
                     printf("\nhit\n\n");
                     hits++;
@@ -184,10 +184,12 @@ int main (int argc, char* argv[]) {
                 }
                 words_placed++;
                 break;
+
             // print the cache as ascii to terminal
             case 2:
                 print_cache(theCache);
                 break;
+
             // clear the cache and all associated values
             case 3:
                 clear_cache(theCache);
@@ -195,6 +197,7 @@ int main (int argc, char* argv[]) {
                 hits = 0;
                 printf("\nThe cache has been cleared\n\n");
                 break;
+
             // print the hit and miss rate of the current cache contents
             case 4:
                 if (words_placed == 0){
@@ -204,10 +207,38 @@ int main (int argc, char* argv[]) {
                 printf("\nHit rate: %.2f%%\n", ((double)hits/words_placed) * 100.0);
                 printf("\nMiss rate: %.2f%%\n\n", ((double)(words_placed - hits)/words_placed) * 100.0);
                 break;
-            // exit the program
+            
+            // simluation mode
             case 5:
+                // clear the cache first
+                clear_cache(theCache);
+                words_placed = 0;
+                hits = 0;
+
+                // simulate the placing of all words in simluation_words
+                for(int a = 0; a < sizeof(simluation_words) / sizeof(simluation_words[0]); a++){
+                    if(place_words(theCache, (unsigned int)simluation_words[a])){
+                        printf("\nhit\n\n");
+                        hits++;
+                    }
+                    else{
+                        printf("\nmiss\n\n");
+                    }
+                    words_placed++;
+                }
+                // print the cache
+                print_cache(theCache);
+
+                // print the hit and miss rate
+                printf("\nHit rate: %.2f%%\n", ((double)hits/words_placed) * 100.0);
+                printf("\nMiss rate: %.2f%%\n\n", ((double)(words_placed - hits)/words_placed) * 100.0);
+                break;
+
+            // exit the program
+            case 6:
                 printf("Exiting...\n");
                 break;
+
             // invalid option
             default:
                 printf("Invalid menu option\n");
@@ -737,6 +768,7 @@ void print_menu(){
     printf("2. Print cache contents\n");
     printf("3. Clear cache contents\n");
     printf("4. Print hit and miss rates of current cache contents\n");
-    printf("5. Exit\n");
+    printf("5. Run Simulation Mode\n");
+    printf("6. Exit\n");
     printf("--------------------------------------------\n");
 }
