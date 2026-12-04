@@ -45,12 +45,14 @@ typedef struct {
     unsigned int valid;
     unsigned int tag;
     unsigned int *words;
+    unsigned long last_used; // timestamp for LRU policy
 
 } block;
 
 
 typedef struct {
     block *blocks;
+
 } set;
 
 
@@ -65,6 +67,7 @@ typedef struct {
     unsigned int num_bits_offset;    // # of bits for the offset
     unsigned int num_bits_tag;       // # of bits for the tag
     unsigned int real_size;          // real size the cache will take up
+    unsigned long access_count;      // access count for all blocks that is compared for LRU policy
     block *blocks;                   // cache struct for DM
     set *sets;                       // cache struct for SA
     
@@ -175,9 +178,11 @@ int main (int argc, char* argv[]) {
 // for testing purposes
     for(int i = 0; i < 65; i++){
         placeWords(theCache, i);
+        words_placed = 64;
+        hits = 10;
     }
 
-    while(option != 4){
+    while(option != 5){
         print_menu();
         option = (int)input_processing("Select option: ");
         switch(option){
@@ -206,8 +211,13 @@ int main (int argc, char* argv[]) {
                 printf("\nThe cache has been cleared\n\n");
                 break;
             case 4:
+                if (words_placed == 0){
+                    printf("\nNo words placed yet!\n\n");
+                    break;
+                }
                 printf("\nHit rate: %.2f%%\n", ((double)hits/words_placed) * 100.0);
                 printf("\nMiss rate: %.2f%%\n\n", ((double)(words_placed - hits)/words_placed) * 100.0);
+                break;
             case 5:
                 printf("Exiting...\n");
                 break;
@@ -315,6 +325,9 @@ int placeWords(cache *theCache, unsigned int word_address){
     // Each word is 4 bytes
     unsigned int block_start = word_address - offset;
 
+    // update the counter since we are making an access to the cache and will either have a hit or miss.
+    theCache->access_count++;
+
     // Direct Mapped check for a hit
     if (theCache->policy == DM) {
 
@@ -323,12 +336,12 @@ int placeWords(cache *theCache, unsigned int word_address){
         // There can only be one tag per block in DM
         if (theCache->blocks[index].valid &&
             theCache->blocks[index].tag == tag) {
+            // DM does not need an LRU policy 
 
             printf("Cache hit! Block %u\n", index);
             return 1;
         }
         // cache miss - place the word, set the valid bit, tag, and words
-        // 
         else{
             theCache->blocks[index].valid = 1;
             theCache->blocks[index].tag = tag;
@@ -355,13 +368,16 @@ int placeWords(cache *theCache, unsigned int word_address){
             if (theCache->sets[index].blocks[i].valid &&
                 theCache->sets[index].blocks[i].tag == tag) {
 
+                // Update LRU timestamp
+                theCache->sets[index].blocks[i].last_used = theCache->access_count;
+
                 printf("Cache hit! Set %u, Way %d\n", index, i);
                 return 1;
             }
         }
 
-            // On a miss, find first available block by looking for a valid bit of 0
-            int available = -1;
+        // On a miss, find first available block by looking for a valid bit of 0
+        int available = -1;
 
         for (int i = 0; i < theCache->blocks_per_set; i++) {
             // if valid bit of 0 found then avaliable block found
@@ -371,15 +387,25 @@ int placeWords(cache *theCache, unsigned int word_address){
             }
         }
 
-        // If all blocks are filled, replace block 0
-        // TODO, supa shitty replacement policy
-        if (available == -1) {
-            available = 0;
+        // Find the block with the oldest timestamp to replace
+        // for each block
+        for (int i = 0; i < theCache->blocks_per_set; i++) {
+
+            // update the avalibale block to the oldest timestamp
+            if (theCache->sets[index].blocks[i].last_used <
+                theCache->sets[index].blocks[available].last_used) {
+
+                available = i;
+            }
         }
 
         // place the word, set the valid bit, tag, and words
         theCache->sets[index].blocks[available].valid = 1;
         theCache->sets[index].blocks[available].tag = tag;
+
+        // Update LRU timestamp
+        theCache->sets[index].blocks[available].last_used = theCache->access_count;
+        
         // Load every word in the block
         for (int i = 0; i < theCache->words_pb; i++) {
 
@@ -529,6 +555,9 @@ cache* makeCache(unsigned long size_nominal, unsigned int words_pb, unsigned int
 // Function to clear the cache
 void clear_cache(cache *theCache) {
 
+    // reset the access count
+    theCache->access_count = 0;
+
     // If direct mapped
     if (theCache->policy == DM) {  
 
@@ -555,6 +584,7 @@ void clear_cache(cache *theCache) {
               
                 theCache->sets[i].blocks[j].valid = 0;
                 theCache->sets[i].blocks[j].tag = 0;
+                theCache->sets[i].blocks[j].last_used = 0;
 
                 // set each word in each block to 0
                 for (int k = 0; k < theCache->words_pb; k++) {
