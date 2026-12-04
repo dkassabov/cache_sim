@@ -27,7 +27,7 @@
 #define BYTE_LEN 8
 #define WORD_LEN 32         // word address length in bits
 
-
+#define S_LONG strol('s');
 #define SIZE_MIN 4          // minimum cache size in bytes
 
 
@@ -63,6 +63,8 @@ int main (int argc, char* argv[]) {
     const char* prompt2 = "Provide the number of words per block (1, 2, 4, 8): ";
     const char* prompt3 = "Provide direct mapped(1) or set associative(2): ";
     const char* prompt4 = "Provide number of blocks per set: ";
+    const char* prompt5 = "Provide word to place or press s for simulation or c to clear the cache: ";
+    
     long val = 0;
 
     // allocate space for the cache structure
@@ -195,12 +197,16 @@ int main (int argc, char* argv[]) {
     }
     //------------------------------------------------------------------------
 
+// STEP 3: prompt user to provide a word address
 
-#ifdef DEBUG
-    printf("Size processed: %ld\n", params.size_nominal);
-    printf("Num. words per block processed: %d\n", params.words_pb);
-#endif
 
+    while(1){
+        val = inputProcessing(prompt5);
+
+        if(val == 's') {
+
+        } else if (val == '')
+    }
 
     free(theCache);
 
