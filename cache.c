@@ -42,22 +42,38 @@ long input_processing (const char* prompt);
 
 
 typedef struct {
-    long size_nominal;      // nominal size in bytes
-    int words_pb;           // # words per block
-    int policy;             // 1 for direct-mapped, 2 for set-associative
-    int num_blocks;         // # of blocks
-    int num_sets;           // # of sets
-    int blocks_per_set;     // # blocks per set
-    int num_bits_index;     // # of bits for the index
-    int num_bits_offset;    // # of bits for the offset
-    int num_bits_tag;       // # of bits for the tag
-    int real_size;          // real size the cache will take up
+    unsigned int valid;
+    unsigned int tag;
+    unsigned int *words;
+
+} block;
+
+
+typedef struct {
+    block *blocks;
+} set;
+
+
+typedef struct {
+    unsigned long size_nominal;      // nominal size in bytes
+    unsigned int words_pb;           // # words per block
+    unsigned int policy;             // 1 for direct-mapped, 2 for set-associative
+    unsigned int num_blocks;         // # of blocks
+    unsigned int num_sets;           // # of sets
+    unsigned int blocks_per_set;     // # blocks per set
+    unsigned int num_bits_index;     // # of bits for the index
+    unsigned int num_bits_offset;    // # of bits for the offset
+    unsigned int num_bits_tag;       // # of bits for the tag
+    unsigned int real_size;          // real size the cache will take up
+    block *blocks;                   // cache struct for DM
+    set *sets;                       // cache struct for SA
+    
 } cache;
 
 
 // Add prototypes
 // int placeWord ();
-cache* makeCache(long size_nominal, int words_pb, int policy, int num_blocks, int blocks_per_set);
+cache* makeCache(unsigned long size_nominal, unsigned int words_pb, unsigned int policy, unsigned int num_blocks, unsigned int blocks_per_set);
 
 /*****************************************************************************
  * Main function*/
@@ -70,11 +86,11 @@ int main (int argc, char* argv[]) {
     const char* prompt2 = "Provide the number of words per block (1, 2, 4, 8): ";
     const char* prompt3 = "Provide direct mapped(1) or set associative(2): ";
     const char* prompt4 = "Provide number of blocks per set: ";
-    long size_nominal = 0;
-    int words_pb = 0;
-    int policy = 0;
-    int num_blocks = 0;
-    int blocks_per_set = 0;
+    unsigned long size_nominal = 0;
+    unsigned int words_pb = 0;
+    unsigned int policy = 0;
+    unsigned int num_blocks = 0;
+    unsigned int blocks_per_set = 0;
 
     // Get the nominal cache size
     while (1) {
@@ -95,18 +111,18 @@ int main (int argc, char* argv[]) {
         if (words_pb == 1 || words_pb == 2 || words_pb == 4 || words_pb == 8) {
             if (words_pb > size_nominal/SIZE_MIN) {
                 printf("Number of blocks cannot exceed max. words "
-                       "%ld-byte cache can hold\n",
+                       "%lu-byte cache can hold\n",
                        size_nominal);
                 continue;
             }
             break;
         } else {
-            printf("%d words per block not allowed\n", words_pb);
+            printf("%u words per block not allowed\n", words_pb);
         }
     }
 
     // calculate number of blocks
-    num_blocks = (int) (size_nominal / (4 * words_pb));
+    num_blocks = (unsigned int) (size_nominal / (4 * words_pb));
 
 
     // gets the policy
@@ -115,7 +131,7 @@ int main (int argc, char* argv[]) {
         if (policy == DM || policy == SA){
             break;
         } else {
-            printf("%d is an invalid \n", (int) policy);
+            printf("%u is an invalid \n", (unsigned int) policy);
         }
     }
 
@@ -123,7 +139,7 @@ int main (int argc, char* argv[]) {
     // gets number of blocks per set
     if (policy == SA){
         while(1){
-            blocks_per_set = (int)input_processing(prompt4);
+            blocks_per_set = (unsigned int)input_processing(prompt4);
             if(policy <= num_blocks) {
                 break;
             } else {
@@ -265,31 +281,43 @@ int placeWord(){
     creates the structure for the cache
     returns 0 if creation was successful
 */
-cache* makeCache(long size_nominal, int words_pb, int policy, int num_blocks, int blocks_per_set){
+cache* makeCache(unsigned long size_nominal, unsigned int words_pb, unsigned int policy, unsigned int num_blocks, unsigned int blocks_per_set){
 
     // allocate space for the cache
-    cache *theCache = (cache *) malloc(sizeof(cache));
+    cache *theCache = (cache *) calloc(1, sizeof(cache));
     if(theCache == NULL){
         fprintf(stderr, "malloc error when allocating space for theCache");
         exit(99);
     }
+
+    // initialize pointers for DM and SA
+    theCache->blocks = NULL;
+    theCache->sets = NULL;
+
     // values gotten from the user in main
     theCache->size_nominal = size_nominal;
     theCache->words_pb = words_pb;
     theCache->policy = policy;
     theCache->num_blocks = num_blocks;
     theCache->blocks_per_set = blocks_per_set;
+
+    // values that need to be calulated
     
     // check if number of sets needs to be determined
     if(policy == SA){
-        theCache->num_sets = (int) (num_blocks / blocks_per_set);
+        theCache->num_sets = (unsigned int) (num_blocks / blocks_per_set);
+
+        // in SA the index points to the set 
+        theCache->num_bits_index = (unsigned int) log2(theCache->num_sets);
     }
 
-    // calculates bits for the index
-    theCache->num_bits_index = (int) log2(num_blocks);
+    // calculates bits for the index in DM
+    else if(policy == DM){
+        theCache->num_bits_index = (unsigned int) log2(num_blocks);
+    }
 
     // calculates bits for the offset
-    theCache->num_bits_offset = (int) log2(4 * words_pb);
+    theCache->num_bits_offset = (unsigned int) log2(4 * words_pb);
     
     // calculates bits for the tag
     theCache->num_bits_tag = WORD_LEN - (theCache->num_bits_index + theCache->num_bits_offset);
@@ -298,8 +326,84 @@ cache* makeCache(long size_nominal, int words_pb, int policy, int num_blocks, in
     theCache->real_size = size_nominal + (num_blocks * 
         (STATUS_BITS + theCache->num_bits_tag)) / BYTE_LEN;
 
+
+    // for a DM cache we use the blocks as cache lines
+    if (policy == DM) {
+        // Allocate array of cache blocks
+        theCache->blocks = calloc(num_blocks, sizeof(block));
+        
+        // Check for failed malloc on the block array
+        if (theCache->blocks == NULL) {
+            fprintf(stderr, "malloc error allocating blocks\n");
+            free(theCache);
+            exit(99);
+        }
+
+        // Initialize each block
+        for (int i = 0; i < num_blocks; i++) {
+
+            theCache->blocks[i].valid = 0;
+            theCache->blocks[i].tag = 0;
+            theCache->blocks[i].words =
+                calloc(words_pb, sizeof(unsigned int));
+
+            // Check for failed malloc on the word array
+            if (theCache->blocks[i].words == NULL) {
+                fprintf(stderr, "malloc error allocating block words\n");
+                free(theCache);
+                exit(99);
+            }
+        }
+    }
+
+    // for a SA cache we use the sets as cache lines
+    else if (policy == SA) {
+        // Allocate array of sets
+        theCache->sets = calloc(theCache->num_sets, sizeof(set));
+        // Check for failed malloc on the set array
+        if (theCache->sets == NULL) {
+            fprintf(stderr, "malloc error allocating sets\n");
+            free(theCache);
+            return NULL;
+        }
+
+        // Initialize each set
+        for (int i = 0; i < theCache->num_sets; i++) {
+
+            // Allocate blocks belonging to this set
+            theCache->sets[i].blocks =
+                calloc(blocks_per_set, sizeof(block));
+
+            // Check for failed malloc on the block array for this set
+            if (theCache->sets[i].blocks == NULL) {
+                fprintf(stderr, "malloc error allocating set blocks\n");
+                free(theCache);
+                return NULL;
+            }
+
+            // Initialize each block in this set
+            for (int j = 0; j < blocks_per_set; j++) {
+
+                block *theBlock = &theCache->sets[i].blocks[j];
+
+                theBlock->valid = 0;
+                theBlock->tag = 0;
+
+                theBlock->words =
+                    calloc(words_pb, sizeof(unsigned int));
+                
+                // Check for failed malloc on the word array for this block
+                if (theBlock->words == NULL) {
+                    fprintf(stderr, "malloc error allocating block words\n");
+                    free(theCache);
+                    return NULL;
+                }
+            }
+        }
+    }
+
     return theCache;
 }
-
        
+
 
