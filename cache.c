@@ -27,34 +27,27 @@
 #define BYTE_LEN 8
 #define WORD_LEN 32         // word address length in bits
 
-
 #define SIZE_MIN 4          // minimum cache size in bytes
 
+#define STATUS_BITS 1       // number of status bits, we only use the valid bit
 
 // Cache policies defines for comfort
 #define DM 1                // direct-mapped
 #define SA 2                // set-associative
 
-// Define the number of status bits we are using
-#define STATUS_BITS 1 
-
-long input_processing (const char* prompt);
-
 
 typedef struct {
-    unsigned int valid;
-    unsigned int tag;
-    unsigned int *words;
-    unsigned long last_used; // timestamp for LRU policy
+    unsigned int valid;         // valid bit if in-use
+    unsigned int tag;           // tag
+    unsigned int *words;        // pointer to words block holds
+    unsigned long last_used;    // timestamp for LRU policy
 
 } block;
 
-
 typedef struct {
-    block *blocks;
+    block *blocks;              // each set is a list of blocks
 
 } set;
-
 
 typedef struct {
     unsigned long size_nominal;      // nominal size in bytes
@@ -68,20 +61,22 @@ typedef struct {
     unsigned int num_bits_tag;       // # of bits for the tag
     unsigned int real_size;          // real size the cache will take up
     unsigned long access_count;      // access count for all blocks that is compared for LRU policy
-    block *blocks;                   // cache struct for DM
-    set *sets;                       // cache struct for SA
+    block *blocks;                   // cache struct for DM, list of blocks
+    set *sets;                       // cache struct for SA, list of sets
     
 } cache;
 
 
-// Add prototypes
-// int placeWords ();
-cache* makeCache(unsigned long size_nominal, unsigned int words_pb, unsigned int policy, unsigned int num_blocks, unsigned int blocks_per_set);
-int placeWords(cache *theCache, unsigned int word_address);
+// Define function prototypes
+cache* make_cache(unsigned long size_nominal, unsigned int words_pb, unsigned int policy, unsigned int num_blocks, unsigned int blocks_per_set);
+int place_words(cache *theCache, unsigned int word_address);
+long input_processing (const char* prompt);
 void clear_cache(cache *theCache);
 void print_cache_values(cache *theCache);
 void print_cache(cache *theCache);
 void print_menu();
+
+
 /*****************************************************************************
  * Main function*/
 /****************************************************************************/
@@ -131,7 +126,6 @@ int main (int argc, char* argv[]) {
     // calculate number of blocks
     num_blocks = (unsigned int) (size_nominal / (4 * words_pb));
 
-
     // gets the policy
     while(1){
         policy = input_processing(prompt3);
@@ -141,7 +135,6 @@ int main (int argc, char* argv[]) {
             printf("%u is an invalid \n", (unsigned int) policy);
         }
     }
-
 
     // gets number of blocks per set
     if (policy == SA){
@@ -155,12 +148,12 @@ int main (int argc, char* argv[]) {
         }
     }    
 
+    // create the cache
+    cache *theCache = make_cache(size_nominal, words_pb, policy, num_blocks, blocks_per_set);
 
-    cache *theCache = makeCache(size_nominal, words_pb, policy, num_blocks, blocks_per_set);
 
 // STEP 2; OUTPUTTING CACHE
     print_cache_values(theCache);
-    //------------------------------------------------------------------------
 
 #ifdef DEBUG
     printf("Size processed: %ld\n", params.size_nominal);
@@ -168,48 +161,41 @@ int main (int argc, char* argv[]) {
 #endif
 
 
-// Run the main loop for the user to choose some options
+// Define variables used in the main loop
+    int option = 0;         // option chosen by user
+    int words_placed = 0;   // number of words placed in cache
+    int hits = 0;           // number of hits we have had
 
-    int option = 0;
-    int words_placed = 0;
-    int hits = 0;
-    int a = 0;
-
-// for testing purposes
-    for(int i = 0; i < 65; i++){
-        placeWords(theCache, i);
-        words_placed = 64;
-        hits = 10;
-    }
-
+// Run the main loop
     while(option != 5){
-        print_menu();
+        // every iteration print the menu and get an input from the user
+        print_menu();  
         option = (int)input_processing("Select option: ");
         switch(option){
+            // place a word given, update the number of hits and words placed
             case 1:
-                a = placeWords(theCache, (unsigned int)input_processing("Word address to place in cache(int): "));
-                if(a == 1){
+                a = place_words(theCache, (unsigned int)input_processing("Word address to place in cache(int): "));
+                if(place_words(theCache, (unsigned int)input_processing("Word address to place in cache(int): "))){
                     printf("\nhit\n\n");
                     hits++;
                 }
-                else if (a == 0){
-                    printf("\nmiss\n\n");
-                }
                 else{
-                    printf("\nerror placing word\n\n");
-                    exit(99);
+                    printf("\nmiss\n\n");
                 }
                 words_placed++;
                 break;
+            // print the cache as ascii to terminal
             case 2:
                 print_cache(theCache);
                 break;
+            // clear the cache and all associated values
             case 3:
                 clear_cache(theCache);
                 words_placed = 0;
                 hits = 0;
                 printf("\nThe cache has been cleared\n\n");
                 break;
+            // print the hit and miss rate of the current cache contents
             case 4:
                 if (words_placed == 0){
                     printf("\nNo words placed yet!\n\n");
@@ -218,20 +204,20 @@ int main (int argc, char* argv[]) {
                 printf("\nHit rate: %.2f%%\n", ((double)hits/words_placed) * 100.0);
                 printf("\nMiss rate: %.2f%%\n\n", ((double)(words_placed - hits)/words_placed) * 100.0);
                 break;
+            // exit the program
             case 5:
                 printf("Exiting...\n");
                 break;
+            // invalid option
             default:
                 printf("Invalid menu option\n");
                 break;
         }
     }
     
-    
+    // cleanup
     free(theCache);
-
     return 0;
-
 
 } /* end Main */
 
@@ -301,31 +287,29 @@ long input_processing (const char* prompt) {
 }
 
 
-/*
-    places a word address in the cache, noting if it's a hit or a miss
-    returns 0 if placing is a miss
-    returns 1 if placing is a hit
-    
-*/
-int placeWords(cache *theCache, unsigned int word_address){
+/*****************************************************************************
+ * Place Words - places a word address in the cache
+   returns 0 if placing is a miss
+   returns 1 if placing is a hit
+ ****************************************************************************/
+int place_words(cache *theCache, unsigned int word_address){
 
     // Extract address components
-    // and the address with the bitmask of the offset(bitshift by number of buts and subtract 1)
+    // Offset = and the address with the bitmask of the offset(bitshift by number of buts and subtract 1)
     unsigned int offset = word_address & (((unsigned int)1 << theCache->num_bits_offset) - 1);
-    // extract the index by bit shifting right by the number of offset bits to truncate them
+    // Index = bit shifting right by the number of offset bits to truncate them
     // then applying a bitmask for the number of index bits(bitshift by number of buts and subtract 1)
     unsigned int index = (word_address >> theCache->num_bits_offset) &
                          (((unsigned int)1 << theCache->num_bits_index) - 1);
-    // extract the tag by bit shifting right to remove the index and offset
+    // Tage = bit shifting right to remove the index and offset
     unsigned int tag = word_address >> (theCache->num_bits_offset +
                                    theCache->num_bits_index);
-
 
     // Calculate the starting address of the block
     // Each word is 4 bytes
     unsigned int block_start = word_address - offset;
 
-    // update the counter since we are making an access to the cache and will either have a hit or miss.
+    // Update the cache access counter 
     theCache->access_count++;
 
     // Direct Mapped check for a hit
@@ -336,15 +320,17 @@ int placeWords(cache *theCache, unsigned int word_address){
         // There can only be one tag per block in DM
         if (theCache->blocks[index].valid &&
             theCache->blocks[index].tag == tag) {
+            
             // DM does not need an LRU policy 
-
             printf("Cache hit! Block %u\n", index);
             return 1;
         }
+
         // cache miss - place the word, set the valid bit, tag, and words
         else{
             theCache->blocks[index].valid = 1;
             theCache->blocks[index].tag = tag;
+            
             // Load every word in the block
             for (int i = 0; i < theCache->words_pb; i++) {
                 theCache->blocks[index].words[i] =
@@ -370,7 +356,6 @@ int placeWords(cache *theCache, unsigned int word_address){
 
                 // Update LRU timestamp
                 theCache->sets[index].blocks[i].last_used = theCache->access_count;
-
                 printf("Cache hit! Set %u, Way %d\n", index, i);
                 return 1;
             }
@@ -380,6 +365,7 @@ int placeWords(cache *theCache, unsigned int word_address){
         int available = -1;
 
         for (int i = 0; i < theCache->blocks_per_set; i++) {
+            
             // if valid bit of 0 found then avaliable block found
             if (!theCache->sets[index].blocks[i].valid) {
                 available = i;
@@ -388,7 +374,6 @@ int placeWords(cache *theCache, unsigned int word_address){
         }
 
         // Find the block with the oldest timestamp to replace
-        // for each block
         for (int i = 0; i < theCache->blocks_per_set; i++) {
 
             // update the avalibale block to the oldest timestamp
@@ -423,12 +408,10 @@ int placeWords(cache *theCache, unsigned int word_address){
 }
 
 
-
-/*
-    creates the structure for the cache
-    returns 0 if creation was successful
-*/
-cache* makeCache(unsigned long size_nominal, unsigned int words_pb, unsigned int policy, unsigned int num_blocks, unsigned int blocks_per_set){
+/*****************************************************************************
+ * Make Cache - initializes an instance of the cache struct
+ ****************************************************************************/
+cache* make_cache(unsigned long size_nominal, unsigned int words_pb, unsigned int policy, unsigned int num_blocks, unsigned int blocks_per_set){
 
     // allocate space for the cache
     cache *theCache = (cache *) calloc(1, sizeof(cache));
@@ -552,7 +535,10 @@ cache* makeCache(unsigned long size_nominal, unsigned int words_pb, unsigned int
     return theCache;
 }
 
-// Function to clear the cache
+
+/*****************************************************************************
+ * Clear Cache - clears all values placed in the cache and associated tracking variables
+ ****************************************************************************/
 void clear_cache(cache *theCache) {
 
     // reset the access count
@@ -595,8 +581,10 @@ void clear_cache(cache *theCache) {
     }
 }
 
-// Print functions used in main
 
+/*****************************************************************************
+ * Print Cache Values - helped function for main to print cache information once created
+ ****************************************************************************/
 void print_cache_values(cache *theCache){
     if(theCache->policy == SA){
         printf("\n--------------------------------------------------------\n"
@@ -633,72 +621,10 @@ void print_cache_values(cache *theCache){
     }
 }
 
-// void print_cache(cache *theCache) {
 
-//     printf("\n");
-//     printf("============================================\n");
-//     printf("                    CACHE                   \n");
-//     printf("============================================\n");
-
-//     if (theCache->policy == DM) {
-
-//         printf("Mapping: Direct Mapped\n");
-//         printf("Blocks: %d | Words per block: %d\n\n",
-//                theCache->num_blocks, theCache->words_pb);
-
-//         printf("%-10s %-10s %-12s\n",
-//                "Block", "Valid", "Tag");
-
-//         printf("--------------------------------------------\n");
-
-//         for (int i = 0; i < theCache->num_blocks; i++) {
-
-//             block *b = &theCache->blocks[i];
-
-//             printf("%-10d %-10d ", i, b->valid);
-
-//             if (b->valid) {
-//                 printf("0x%08X\n", b->tag);
-//             } else {
-//                 printf("--------\n");
-//             }
-//         }
-//     }
-
-//     else if (theCache->policy == SA) {
-
-//         printf("Mapping: Set Associative\n");
-//         printf("Sets: %d | Ways: %d | Words per block: %d\n\n",
-//                theCache->num_sets,
-//                theCache->blocks_per_set,
-//                theCache->words_pb);
-
-//         for (int i = 0; i < theCache->num_sets; i++) {
-
-//             printf("\nSET %d\n", i);
-//             printf("--------------------------------------------\n");
-
-//             printf("%-10s %-10s %-12s\n",
-//                    "Way", "Valid", "Tag");
-
-//             for (int j = 0; j < theCache->blocks_per_set; j++) {
-
-//                 block *b = &theCache->sets[i].blocks[j];
-
-//                 printf("%-10d %-10d ", j, b->valid);
-
-//                 if (b->valid) {
-//                     printf("0x%08X\n", b->tag);
-//                 } else {
-//                     printf("--------\n");
-//                 }
-//             }
-//         }
-//     }
-
-//     printf("\n============================================\n");
-// }
-
+/*****************************************************************************
+ * Print Cache - displays the current cache on the terminal in ascii
+ ****************************************************************************/
 void print_cache(cache *theCache) {
 
     printf("\n");
@@ -799,6 +725,9 @@ void print_cache(cache *theCache) {
     printf("\n============================================\n");
 }
 
+/*****************************************************************************
+ * Print Menu - helper function for main to print menu options to user
+ ****************************************************************************/
 void print_menu(){
     printf("\n");
     printf("============================================\n");
