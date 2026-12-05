@@ -1,7 +1,12 @@
 /* ===========================================================================
  * Cache memory simulator - Computer Organization project #4
  *
- * Author:      Denis Kassabov
+ * Authors:     Tyler Flack
+ *              Denis Kassabov
+ *              Adam Levin
+ *              Anthony Rosati
+ *              Jack Zukowski
+ *
  * Company:     Rochester Institute of Technology
  * Email:       drk6462@rit.edu
  *
