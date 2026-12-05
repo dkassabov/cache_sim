@@ -116,6 +116,15 @@ int main (int argc, char* argv[]) {
                        "%lu-byte cache can hold\n",
                        size_nominal);
                 continue;
+            } else {
+                // Pre-calculate the number of blocks and check if there are
+                // any leftover bytes
+                double temp = (double) (size_nominal / (double) (4 * words_pb));
+                if (temp != floorf(temp)) {
+                    printf("Num. blocks must span the entire %ld Bytes\n",
+                           size_nominal);
+                    continue;
+                }
             }
             break;
         } else {
