@@ -117,10 +117,8 @@ int main (int argc, char* argv[]) {
                        size_nominal);
                 continue;
             } else {
-                // Pre-calculate the number of blocks and check if there are
-                // any leftover bytes
-                double temp = (double) (size_nominal / (double) (4 * words_pb));
-                if (temp != floorf(temp)) {
+                // Check if there are any leftover bytes
+                if (size_nominal % (4 * words_pb) != 0) {
                     printf("Num. blocks must span the entire %ld Bytes\n",
                            size_nominal);
                     continue;
@@ -149,7 +147,7 @@ int main (int argc, char* argv[]) {
     if (policy == SA){
         while(1){
             blocks_per_set = (unsigned int)input_processing(prompt4);
-            if(policy <= num_blocks) {
+            if(blocks_per_set <= num_blocks) {
                 break;
             } else {
                 printf("Number of blocks per set cannot exceed number of blocks\n");
@@ -477,12 +475,27 @@ cache* make_cache(unsigned long size_nominal, unsigned int words_pb, unsigned in
     if(policy == SA){
         theCache->num_sets = (unsigned int) (num_blocks / blocks_per_set);
 
-        // in SA the index points to the set 
+        if (theCache->num_sets <= 0) {
+            fprintf(stderr, "Invalid # sets: %d\n", theCache->num_sets);
+            exit(99);
+        }
+
+        // in SA the index points to the set
+        double temp = log2((double) theCache->num_sets);
+        if (temp != floorf(temp)) {
+            fprintf(stderr, "Invalid # index bits: %f try another cache configuration?\n", temp);
+            exit(99);
+        }
         theCache->num_bits_index = (unsigned int) log2(theCache->num_sets);
     }
 
     // calculates bits for the index in DM
     else if(policy == DM){
+        double temp = log2((double) num_blocks);
+        if (temp != floorf(temp)) {
+            fprintf(stderr, "Invalid # intex bits: %f, try another cache configuration?\n", temp);
+            exit(99);
+        }
         theCache->num_bits_index = (unsigned int) log2(num_blocks);
     }
 
